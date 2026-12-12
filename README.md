@@ -1,6 +1,6 @@
 # BlockCode-Core `v2.0-SNAPSHOT`
 
-![Version](https://img.shields.io/badge/version-2.2-1E90FF?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.0-SNAPSHOT-1E90FF?style=flat-square)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.4+-2E8B57?style=flat-square)
 ![Skript](https://img.shields.io/badge/Skript-2.10+-007ACC?style=flat-square)
 ![MongoSK](https://img.shields.io/badge/MongoSK-2.x%20%2F%203.x-47A248?style=flat-square)
