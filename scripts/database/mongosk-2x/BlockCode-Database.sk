@@ -1,0 +1,297 @@
+# ======================================================================
+#  BlockCode-Database  v2.0-SNAPSHOT  |  adapter dla MongoSK 2.x
+#  Autor: Tony_Maxi  |  Discord: youngtony_112
+#  Wymagania: Minecraft 1.21.4+, Skript 2.10+
+#
+#  UWAGA: do folderu scripts/ kopiujesz TYLKO JEDEN adapter
+#         (2.x ALBO 3.x) - oba maja te same nazwy funkcji.
+#
+#  Ten plik jest JEDYNYM miejscem, ktore rozmawia z MongoDB.
+#  Funkcje nic nie zwracaja - wyniki laduja w pamieci ({-bc::...}),
+#  bo od MongoSK 3.0 zapytanie zawiesza skrypt (jak "wait") i funkcja
+#  z "return" po zapytaniu sie nie wczyta.
+# ======================================================================
+
+options:
+    # --- Sposob 1 (zalecany): pola osobno. Haslo wpisujesz surowe -
+    #     znaki @ : / ? # [ ] sa kodowane automatycznie przy starcie.
+    #     JEDYNY wyjatek: znak % wpisz podwojnie (%%), bo Skript
+    #     traktuje pojedynczy % jako poczatek wyrazenia.
+    mongo-host: 127.0.0.1
+    mongo-port: 27017
+    mongo-user: none
+    mongo-password: none
+    mongo-auth-source: admin
+    mongo-srv: false
+    mongo-database: blockcode
+
+    # --- Sposob 2: gotowy adres URI. Zostaw "auto", aby uzyc pol powyzej.
+    mongo-uri: auto
+
+# ----------------------------------------------------------------------
+#  Budowanie adresu polaczenia
+#  Znaki specjalne w loginie i hasle sa kodowane (RFC 3986), dzieki czemu
+#  haslo z @ : / ? # nie rozwala adresu i serwer wstaje normalnie.
+# ----------------------------------------------------------------------
+
+function bcDbEncode(raw: text) :: text:
+    set {_s} to {_raw}
+    replace all "%%" with "%%25" in {_s}
+    replace all ":" with "%%3A" in {_s}
+    replace all "/" with "%%2F" in {_s}
+    replace all "?" with "%%3F" in {_s}
+    replace all "#" with "%%23" in {_s}
+    replace all "[" with "%%5B" in {_s}
+    replace all "]" with "%%5D" in {_s}
+    replace all "@" with "%%40" in {_s}
+    return {_s}
+
+function bcDbUri() :: text:
+    if "{@mongo-uri}" is not "auto":
+        return "{@mongo-uri}"
+    set {_scheme} to "mongodb://"
+    set {_host} to "{@mongo-host}:{@mongo-port}"
+    if "{@mongo-srv}" is "true":
+        set {_scheme} to "mongodb+srv://"
+        set {_host} to "{@mongo-host}"
+    set {_auth} to ""
+    if "{@mongo-user}" is not "none":
+        set {_us} to bcDbEncode("{@mongo-user}")
+        set {_pw} to bcDbEncode("{@mongo-password}")
+        set {_auth} to "%{_us}%:%{_pw}%@"
+    return "%{_scheme}%%{_auth}%%{_host}%/?authSource={@mongo-auth-source}"
+
+on script load:
+    set {-bc::dbmode} to "MongoSK 2.x"
+    set {_uri} to bcDbUri()
+    if {-bc::client} is not set or {-bc::uri} is not {_uri}:
+        set {-bc::client} to a new mongo client with connection string {_uri}
+        set {-bc::uri} to {_uri}
+    set {-bc::db} to mongo database named "{@mongo-database}" of {-bc::client}
+    set {-bc::players} to mongo collection named "players" of {-bc::db}
+    set {-bc::warps} to mongo collection named "warps" of {-bc::db}
+    set {-bc::server} to mongo collection named "server" of {-bc::db}
+    send "&8[&bBlockCode&8]&r &aAdapter bazy gotowy (MongoSK 2.x, baza: {@mongo-database})." to console
+    bcDbLoadServer()
+
+# ----------------------------------------------------------------------
+#  Funkcje pomocnicze (bez zapytan - moga zwracac wartosci)
+# ----------------------------------------------------------------------
+
+function bcDbQueryBy(col: object, fld: text, val: text) :: object:
+    set {_q} to a new mongo query
+    set mongo collection of {_q} to {_col}
+    set mongo filter of {_q} to a new mongo filter where field {_fld} is {_val}
+    return {_q}
+
+function bcDocNum(d: object, k: text) :: number:
+    set {_v} to mongo value {_k} of {_d}
+    if {_v} is not set:
+        return 0
+    return {_v}
+
+function bcDocText(d: object, k: text) :: text:
+    set {_v} to mongo value {_k} of {_d}
+    if {_v} is not set:
+        return ""
+    return "%{_v}%"
+
+# ----------------------------------------------------------------------
+#  GRACZE
+# ----------------------------------------------------------------------
+
+function bcDbLoadPlayer(p: player, isJoin: boolean, startBal: number):
+    set {_u} to "%{_p}'s uuid%"
+    set {_n} to "%{_p}'s name%"
+    set {_q} to bcDbQueryBy({-bc::players}, "uuid", {_u})
+    set {_doc} to first mongo document of query {_q}
+    if {_doc} is not set:
+        set {_doc} to a new mongo document
+        set mongo value "uuid" of {_doc} to {_u}
+        set mongo value "name" of {_doc} to {_n}
+        set mongo value "balance" of {_doc} to {_startBal}
+        set mongo value "kills" of {_doc} to 0
+        set mongo value "deaths" of {_doc} to 0
+        set mongo value "streak" of {_doc} to 0
+        set mongo value "mobkills" of {_doc} to 0
+        set mongo value "broken" of {_doc} to 0
+        set mongo value "placed" of {_doc} to 0
+        set mongo value "playtime" of {_doc} to 0
+        set mongo value "joins" of {_doc} to 0
+        set mongo value "combatlogs" of {_doc} to 0
+        set mongo value "chatcolor" of {_doc} to "7"
+        insert mongo document {_doc} into collection {-bc::players}
+        set {_fresh} to first mongo document of query {_q}
+        if {_fresh} is set:
+            set {_doc} to {_fresh}
+    set {-bc::doc::%{_u}%} to {_doc}
+    set {-bc::bal::%{_u}%} to bcDocNum({_doc}, "balance")
+    set {-bc::kills::%{_u}%} to bcDocNum({_doc}, "kills")
+    set {-bc::deaths::%{_u}%} to bcDocNum({_doc}, "deaths")
+    set {-bc::streak::%{_u}%} to bcDocNum({_doc}, "streak")
+    set {-bc::mobkills::%{_u}%} to bcDocNum({_doc}, "mobkills")
+    set {-bc::broken::%{_u}%} to bcDocNum({_doc}, "broken")
+    set {-bc::placed::%{_u}%} to bcDocNum({_doc}, "placed")
+    set {-bc::playtime::%{_u}%} to bcDocNum({_doc}, "playtime")
+    set {-bc::joins::%{_u}%} to bcDocNum({_doc}, "joins")
+    set {-bc::combatlogs::%{_u}%} to bcDocNum({_doc}, "combatlogs")
+    set {_color} to bcDocText({_doc}, "chatcolor")
+    if {_color} is "":
+        set {_color} to "7"
+    set {-bc::color::%{_u}%} to {_color}
+    delete {-bc::home::%{_u}%::*}
+    set {_hl::*} to mongo list "homes" of {_doc}
+    loop {_hl::*}:
+        set {_parts::*} to "%loop-value%" split at ";;"
+        if size of {_parts::*} is 7:
+            set {-bc::home::%{_u}%::%{_parts::1}%} to "%{_parts::2}%;;%{_parts::3}%;;%{_parts::4}%;;%{_parts::5}%;;%{_parts::6}%;;%{_parts::7}%"
+    if {_isJoin} is true:
+        add 1 to {-bc::joins::%{_u}%}
+    set {-bc::loaded::%{_u}%} to true
+
+function bcDbSavePlayer(u: text, nm: text, free: boolean):
+    set {_doc} to {-bc::doc::%{_u}%}
+    if {-bc::loaded::%{_u}%} is not set or {_doc} is not set:
+        if {_free} is true:
+            if {-bc::online::%{_u}%} is not set:
+                bcRamClear({_u})
+        stop
+    set mongo value "name" of {_doc} to {_nm}
+    set mongo value "balance" of {_doc} to {-bc::bal::%{_u}%}
+    set mongo value "kills" of {_doc} to {-bc::kills::%{_u}%}
+    set mongo value "deaths" of {_doc} to {-bc::deaths::%{_u}%}
+    set mongo value "streak" of {_doc} to {-bc::streak::%{_u}%}
+    set mongo value "mobkills" of {_doc} to {-bc::mobkills::%{_u}%}
+    set mongo value "broken" of {_doc} to {-bc::broken::%{_u}%}
+    set mongo value "placed" of {_doc} to {-bc::placed::%{_u}%}
+    set mongo value "playtime" of {_doc} to {-bc::playtime::%{_u}%}
+    set mongo value "joins" of {_doc} to {-bc::joins::%{_u}%}
+    set mongo value "combatlogs" of {_doc} to {-bc::combatlogs::%{_u}%}
+    set mongo value "chatcolor" of {_doc} to {-bc::color::%{_u}%}
+    loop {-bc::home::%{_u}%::*}:
+        add "%loop-index%;;%loop-value%" to {_h::*}
+    if size of {_h::*} is 0:
+        delete mongo list "homes" of {_doc}
+    else:
+        set mongo list "homes" of {_doc} to {_h::*}
+    update mongo document {_doc} in collection {-bc::players}
+    if {_free} is true:
+        if {-bc::online::%{_u}%} is not set:
+            bcRamClear({_u})
+
+# Zmiana salda gracza, ktory jest OFFLINE (pay / give / take / set)
+function bcDbOfflineBalance(s: commandsender, u: text, nm: text, mode: text, amount: number):
+    set {_q} to bcDbQueryBy({-bc::players}, "uuid", {_u})
+    set {_doc} to first mongo document of query {_q}
+    if {_doc} is not set:
+        bcError({_s}, "Gracz %{_nm}% nie istnieje w bazie danych!")
+        stop
+    set {_bal} to bcDocNum({_doc}, "balance")
+    if {_mode} is "pay":
+        set {_su} to "%{_s}'s uuid%"
+        if {-bc::bal::%{_su}%} < {_amount}:
+            bcError({_s}, "Nie masz wystarczajaco srodkow!")
+            stop
+        remove {_amount} from {-bc::bal::%{_su}%}
+        add {_amount} to {_bal}
+        bcDbSavePlayer({_su}, "%{_s}'s name%", false)
+    else if {_mode} is "give":
+        add {_amount} to {_bal}
+    else if {_mode} is "take":
+        remove {_amount} from {_bal}
+        if {_bal} < 0:
+            set {_bal} to 0
+    else if {_mode} is "set":
+        set {_bal} to {_amount}
+    else:
+        stop
+    set mongo value "balance" of {_doc} to {_bal}
+    update mongo document {_doc} in collection {-bc::players}
+    bcOk({_s}, "Saldo gracza %{_nm}% (offline): %{_bal}%.")
+
+# Profil gracza OFFLINE (dla graczy online profil czytany jest z RAM)
+function bcDbShowProfile(viewer: commandsender, u: text, nm: text):
+    set {_q} to bcDbQueryBy({-bc::players}, "uuid", {_u})
+    set {_doc} to first mongo document of query {_q}
+    if {_doc} is not set:
+        bcError({_viewer}, "Gracz %{_nm}% nie istnieje w bazie danych!")
+        stop
+    bcShowProfile({_viewer}, {_nm}, bcDocNum({_doc}, "kills"), bcDocNum({_doc}, "deaths"), bcDocNum({_doc}, "streak"), bcDocNum({_doc}, "mobkills"), bcDocNum({_doc}, "broken"), bcDocNum({_doc}, "placed"), bcDocNum({_doc}, "balance"), bcDocNum({_doc}, "playtime"), bcDocNum({_doc}, "joins"))
+
+# Ranking /money top  (dane z bazy - odswiezane autozapisem co 5 min)
+function bcDbShowTop(viewer: commandsender):
+    set {_q} to a new mongo query
+    set mongo collection of {_q} to {-bc::players}
+    set mongo sort of {_q} to mongo descending sort by field "balance"
+    set mongo limit of {_q} to 10
+    set {_docs::*} to all mongo documents of query {_q}
+    set {_i} to 0
+    loop {_docs::*}:
+        add 1 to {_i}
+        set {_names::%{_i}%} to bcDocText(loop-value, "name")
+        set {_vals::%{_i}%} to bcDocNum(loop-value, "balance")
+    bcShowTop({_viewer}, {_names::*}, {_vals::*})
+
+function bcDbShowStats(viewer: commandsender):
+    set {_q} to a new mongo query
+    set mongo collection of {_q} to {-bc::players}
+    set {_docs::*} to all mongo documents of query {_q}
+    set {_count} to 0
+    set {_total} to 0
+    loop {_docs::*}:
+        add 1 to {_count}
+        add bcDocNum(loop-value, "balance") to {_total}
+    bcShowStats({_viewer}, {_count}, {_total})
+
+# ----------------------------------------------------------------------
+#  SPAWN I WARPY  (wczytywane do RAM przy starcie, zapis przy zmianie)
+# ----------------------------------------------------------------------
+
+function bcDbLoadServer():
+    set {_q} to a new mongo query
+    set mongo collection of {_q} to {-bc::warps}
+    set {_docs::*} to all mongo documents of query {_q}
+    delete {-bc::warp::*}
+    loop {_docs::*}:
+        set {_n} to bcDocText(loop-value, "name")
+        set {_l} to bcDocText(loop-value, "location")
+        if {_n} is not "" and {_l} is not "":
+            set {-bc::warp::%{_n}%} to {_l}
+    set {_sq} to bcDbQueryBy({-bc::server}, "key", "spawn")
+    set {_sdoc} to first mongo document of query {_sq}
+    if {_sdoc} is set:
+        set {_sl} to bcDocText({_sdoc}, "value")
+        if {_sl} is not "":
+            set {-bc::spawn} to {_sl}
+
+function bcDbSaveWarp(wn: text, wl: text, wc: text):
+    set {_q} to bcDbQueryBy({-bc::warps}, "name", {_wn})
+    set {_doc} to first mongo document of query {_q}
+    if {_doc} is set:
+        set mongo value "location" of {_doc} to {_wl}
+        set mongo value "creator" of {_doc} to {_wc}
+        update mongo document {_doc} in collection {-bc::warps}
+    else:
+        set {_doc} to a new mongo document
+        set mongo value "name" of {_doc} to {_wn}
+        set mongo value "location" of {_doc} to {_wl}
+        set mongo value "creator" of {_doc} to {_wc}
+        insert mongo document {_doc} into collection {-bc::warps}
+
+function bcDbDeleteWarp(wn: text):
+    set {_q} to bcDbQueryBy({-bc::warps}, "name", {_wn})
+    set {_doc} to first mongo document of query {_q}
+    if {_doc} is set:
+        remove mongo document {_doc} from collection {-bc::warps}
+
+function bcDbSaveSpawn(sl: text):
+    set {_q} to bcDbQueryBy({-bc::server}, "key", "spawn")
+    set {_doc} to first mongo document of query {_q}
+    if {_doc} is set:
+        set mongo value "value" of {_doc} to {_sl}
+        update mongo document {_doc} in collection {-bc::server}
+    else:
+        set {_doc} to a new mongo document
+        set mongo value "key" of {_doc} to "spawn"
+        set mongo value "value" of {_doc} to {_sl}
+        insert mongo document {_doc} into collection {-bc::server}

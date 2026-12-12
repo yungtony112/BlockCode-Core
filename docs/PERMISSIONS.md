@@ -1,40 +1,48 @@
-# Uprawnienia (Permissions) — BlockCode-Core
+# Uprawnienia — BlockCode-Core
 
-## Zarządzanie Bazą i Serwerem
- Uprawnienie i dostęp 
- `blockcode.admin` - Dostęp do komendy serwisowej `/bca` 
- `blockcode.setspawn` - Ustawianie lokalizacji spawnu serwera `/setspawn` 
+Komendy, których tu nie ma (`/home`, `/warp`, `/rtp`, `/tpa`, `/money`…), są dostępne dla wszystkich.
+
+## Serwer i baza
+| Uprawnienie | Dostęp |
+|---|---|
+| `blockcode.admin` | Komenda `/bca` |
+| `blockcode.setspawn` | `/setspawn` |
 
 ## Gospodarka
- Uprawnienie i dostęp 
- `blockcode.eco.admin` - Modyfikacja waluty graczy (`/money set`, `/money give`, `/money take`) 
+| Uprawnienie | Dostęp |
+|---|---|
+| `blockcode.eco.admin` | `/money set`, `/money give`, `/money take` |
 
-## Domy (Limity)
- Uprawnienie i dostęp 
- `blockcode.homes.vip` - Podniesienie limitu do 7 domów 
- `blockcode.homes.admin` - Podniesienie limitu do 15 domów 
-
-*Gracze bez uprawnień posiadają limit 3 domów.*
+## Domy (limity)
+| Uprawnienie | Limit |
+|---|---|
+| brak | 3 domy |
+| `blockcode.homes.vip` | 7 domów |
+| `blockcode.homes.admin` | 15 domów |
 
 ## Warpy
- Uprawnienie i dostęp 
- `blockcode.warp.set` - Możliwość stawiania warpu `/setwarp` 
- `blockcode.warp.delete` - Możliwość usuwania warpu `/delwarp` 
+| Uprawnienie | Dostęp |
+|---|---|
+| `blockcode.warp.set` | `/setwarp` |
+| `blockcode.warp.delete` | `/delwarp` |
 
-## Format Czatu (Rangi)
- Uprawnienie i dane prefixy
- `blockcode.rank.owner` - `[OWNER]` (Ciemnoczerwony) 
- `blockcode.rank.admin` - `[ADMIN]` (Czerwony) 
- `blockcode.rank.mod` - `[MOD]` (Ciemnoniebieski) 
- `blockcode.rank.vip` - `[VIP]` (Jasnoniebieski) 
+## Format czatu (rangi)
+| Uprawnienie | Prefiks |
+|---|---|
+| `blockcode.rank.owner` | `[OWNER]` (ciemnoczerwony) |
+| `blockcode.rank.admin` | `[ADMIN]` (czerwony) |
+| `blockcode.rank.mod` | `[MOD]` (ciemnoniebieski) |
+| `blockcode.rank.vip` | `[VIP]` (jasnoniebieski) |
 
-## Narzędzia Administracyjne
- Uprawnienie i dostęp 
- `blockcode.heal` - Leczenie graczy `/heal` 
- `blockcode.feed` - Karmienie graczy `/feed` 
- `blockcode.gamemode` - Zmiana trybu gry `/gm` 
- `blockcode.rename` - Płatne nazywanie itemów `/rename` 
- `blockcode.enderchest` - Zdalny dostęp do enderchesta `/ec` 
- `blockcode.skull` - Pobieranie głów graczy `/skull` 
- `blockcode.chatcolor` - Dostęp do wyboru koloru tekstu `/chatcolor` 
+Przy kilku uprawnieniach wygrywa najwyższa ranga.
 
+## Narzędzia
+| Uprawnienie | Komenda |
+|---|---|
+| `blockcode.heal` | `/heal` |
+| `blockcode.feed` | `/feed` |
+| `blockcode.gamemode` | `/gm` |
+| `blockcode.rename` | `/rename` |
+| `blockcode.enderchest` | `/ec` |
+| `blockcode.skull` | `/skull` |
+| `blockcode.chatcolor` | `/chatcolor` |

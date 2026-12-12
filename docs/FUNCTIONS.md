@@ -1,62 +1,59 @@
-# Dokumentacja Funkcji i Schemat MongoDB
+# Struktura funkcji i bazy danych
 
-## Metody Sterownika MongoSK
+## Zmienne w RAM (`{-bc::...}`)
 
-### Inkrementacja i Liczby
-mongoIncPlayer(uuid: text, key: text, amount: number)
+Zmienne z prefiksem `{-` są tymczasowe – Skript nie zapisuje ich do `variables.csv`.
+Źródłem prawdy jest MongoDB, RAM to pamięć podręczna.
 
-Wykorzystuje operator `$inc` silnika MongoDB do natychmiastowego, atomowego zwiększenia licznika o podaną wartość bez ryzyka kolizji wątków.
+ Zmienna | Znaczenie |
 
-### Serializacja Lokacji
-mongoSaveLocation(uuid: text, key: text, loc: location)
-mongoGetLocation(uuid: text, key: text) :: location
+ `{-bc::loaded::<uuid>}` | dane gracza wczytane z bazy 
+ `{-bc::bal\|kills\|deaths\|streak\|mobkills\|broken\|placed\|playtime\|joins\|combatlogs::<uuid>}` | statystyki i saldo 
+ `{-bc::home::<uuid>::<nazwa>}` | lokalizacja domu 
+ `{-bc::warp::<nazwa>}`, `{-bc::spawn}` | warpy i spawn 
+ `{-bc::combat::<uuid>}` | pozostałe sekundy walki 
+ `{-bc::tp::<uuid>}` | oczekująca teleportacja 
 
-Minecraftowe obiekty lokalizacji są konwertowane do postaci płaskiego ciągu:
-`X;;Y;;Z;;WORLD;;YAW;;PITCH`
+## Funkcje rdzenia (bez bazy)
 
-Dzięki temu silnik MongoDB zapisuje je natywnie jako proste pola tekstowe o małej wadze.
+`bcError`, `bcOk`, `bcInfo`, `bcLocToStr`, `bcStrToLoc`, `bcFindPlayer`, `bcFormatTime`, `bcNotReady`,
+`bcMaxHomes`, `bcMsg`, `bcSpawnLoc`, `bcStartTeleport`, `bcCancelTp`, `bcRamClear`, `bcSetAfk`, `bcShowProfile`, `bcShowTop`,
+`bcShowStats`, `bcTryLoad`.
 
-## Schemat Dokumentów Bazy Danych
+## Funkcje adaptera (jedyne, które dotykają MongoDB)
 
-### Kolekcja: `players`
-```json
-{
-  "_id": { "$oid": "6512bd89f1a23c4d5e6f7a8b" },
-  "uuid": "4c8f5d02-1234-4567-890a-bcdef1234567",
-  "name": "Kowalski",
-  "balance": 1500,
-  "kills": 12,
-  "deaths": 4,
-  "streak": 2,
-  "mobKills": 85,
-  "blocksBroken": 1420,
-  "blocksPlaced": 612,
-  "playtime": 7200,
-  "joins": 15,
-  "combatlogs": 0,
-  "chatcolor": "&b",
-  "homes": {
-    "baza": "120.5;;64.0;;-320.5;;world;;90.0;;0.0",
-    "kopalnia": "540.0;;12.0;;89.5;;world;;180.0;;15.0"
-  }
-}
-```
+Żadna nic nie zwraca – wyniki trafiają do RAM lub od razu do gracza.
 
-### Kolekcja: `warps`
-```json
-{
-  "_id": { "$oid": "6512bd89f1a23c4d5e6f7a8c" },
-  "name": "arena",
-  "location": "0.5;;70.0;;0.5;;world;;0.0;;0.0",
-  "creator": "Admin"
-}
-```
+ Funkcja | Zadanie |
 
-### Kolekcja: `server`
-```json
-{
-  "_id": { "$oid": "6512bd89f1a23c4d5e6f7a8d" },
-  "key": "spawn",
-  "value": "100.5;;65.0;;100.5;;world;;90.0;;0.0"
-}
-```
+ `bcDbLoadPlayer(p, isJoin, startBal)` | wczytuje lub tworzy dokument gracza; `isJoin` zwiększa licznik wejść 
+ `bcDbSavePlayer(uuid, name, free)` | zapisuje gracza; `free=true` czyści RAM po zapisie
+ `bcDbOfflineBalance(sender, uuid, name, mode, amount)` | `pay/give/take/set` dla gracza offline
+ `bcDbShowProfile(viewer, uuid, name)` | profil gracza offline
+ `bcDbShowTop(viewer)` | ranking z bazy (sortowanie + limit 10)
+ `bcDbShowStats(viewer)` | statystyki bazy 
+ `bcDbLoadServer()` | wczytuje warpy i spawn 
+ `bcDbSaveWarp / bcDbDeleteWarp / bcDbSaveSpawn` | zapisy warpów i spawnu 
+ `bcDbUri / bcDbEncode` | buduje adres połączenia i koduje znaki specjalne w loginie i haśle 
+
+## Kolekcje MongoDB
+
+**players**: `uuid`, `name`, `balance`, `kills`, `deaths`, `streak`, `mobkills`, `broken`, `placed`, `playtime`,
+`joins`, `combatlogs`, `chatcolor`, `homes` (lista tekstów `nazwa;;x;;y;;z;;świat;;yaw;;pitch`).
+
+**warps**: `name`, `location`, `creator`. **server**: `key` (`spawn`), `value`.
+
+## Moduł powitalny
+
+Za powitanie odpowiadają zdarzenia `on join`, `on first join` i `on quit` w rdzeniu. Każdy element
+(komunikaty, tytuł, dźwięk, TAB, ogłoszenie o nowym graczu, teleport na spawn) ma własny przełącznik
+w sekcji `options:` — opis w [CONFIG.md](CONFIG.md). Teksty obsługują znacznik `<player>`, który
+funkcja `bcMsg` zamienia na nick i koloruje kody `&`.
+
+Wczytanie danych z bazy jest niezależne od tego modułu: przy `welcome-module: false` gracz nadal ma
+swoje saldo, domy i statystyki, tylko nic nie widzi na ekranie.
+
+## Ograniczenia
+
+MongoSK nie ma operatora `$inc`, więc zmiana salda offline to odczyt + zapis. Przy jednoczesnej zmianie
+tego samego dokumentu przez dwa skrypty jedna aktualizacja może się nadpisać.

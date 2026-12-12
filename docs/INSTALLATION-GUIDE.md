@@ -1,69 +1,68 @@
-# Przewodnik Instalacji — BlockCode-Core (v1.0-SNAPSHOT)
+# Instrukcja instalacji
 
-Przewodnik instalacji dla maszyn lokalnych (**Localhost**) oraz zdalnych **Hostingów Minecraft**.
+## 1. Pluginy
 
+1. Serwer musi być w wersji **1.21.4 lub nowszej**.
+2. Zainstaluj **Skript 2.10+** i **MongoSK** dobrany do wersji serwera (patrz [COMPATIBILITY](COMPATIBILITY.md)):
+   - 1.21.4 – 1.21.x → MongoSK 2.x (ostatnie wydanie: 2.4.1)
+   - 26.1+ → MongoSK 3.x (wymaga Javy 25)
+3. Uruchom serwer raz, aby pluginy utworzyły swoje foldery.
 
-## Krok 1: Weryfikacja środowiska serwera
+## 2. Baza danych
 
-Upewnij się, że Twój serwer uruchamia silnik **Paper**, **Purpur** lub **Spigot** w wersji **1.21 lub nowszej**.(starsze wersje nie były testowane więc mogą byc niestabilne)
+Przygotuj MongoDB według [MONGO.md](MONGO.md) i skopiuj adres URI.
 
-Pobierz i umieść w katalogu `/plugins/`:
-1. **[Skript 2.7+](https://github.com/SkriptLang/Skript)**
-2. **[MongoSK 2.x](https://github.com/Romitou/MongoSK)**
+## 3. Pliki skryptu
 
-Zrestartuj serwer, aby wygenerować foldery konfiguracyjne pluginów.
+Do `plugins/Skript/scripts/` wgraj:
 
-## Krok 2A: Instalacja na maszynie lokalnej (Localhost)
+1. `scripts/BlockCode-Core.sk`
+2. **jeden** adapter pasujący do Twojego MongoSK:
+   - MongoSK 2.0.0 – 2.5.0 → `scripts/database/mongosk-2x/BlockCode-Database.sk`
+   - MongoSK 3.0.0+ → `scripts/database/mongosk-3x/BlockCode-Database.sk`
 
-1. Upewnij się, że lokalna usługa MongoDB działa na Twoim komputerze na domyślnym porcie `27017`.
-2. Skopiuj plik `BlockCode-Core.sk` do ścieżki:
-   `plugins/Skript/scripts/BlockCode-Core.sk`
-3. Otwórz plik i upewnij się, że nagłówek konfiguracji zawiera:
-   ```yaml
-   options:
-       mongo-uri: mongodb://localhost:27017
-       mongo-database: blockcode
-   ```
-4. Wpisz w konsoli serwera:
-   ```text
-   sk reload BlockCode-Core
-   ```
-5. Konsola powinna zwrócić:
-   `[BlockCode] MongoDB connected! DB: blockcode`
+Nie wgrywaj obu adapterów jednocześnie.
 
+## 4. Konfiguracja
 
-## Krok 2B: Instalacja na wykupionym Hostingu (Pterodactyl / Multicraft)
+W adapterze, w sekcji `options:`, wypełnij pola połączenia:
 
-Hostingi współdzielone najczęściej blokują lokalne bazy danych, dlatego najlepszym rozwiązaniem jest darmowa baza **MongoDB Atlas**:
+```
+options:
+    mongo-host: 127.0.0.1
+    mongo-port: 27017
+    mongo-user: blockcode          # "none" gdy baza nie wymaga logowania
+    mongo-password: moje:haslo@123 # znaki specjalne wpisujesz surowe
+    mongo-auth-source: admin
+    mongo-srv: false               # "true" dla MongoDB Atlas (mongodb+srv)
+    mongo-database: blockcode
+    mongo-uri: auto                # albo gotowy adres zamiast pól powyżej
+```
 
-1. Skonfiguruj darmowy klaster w [MongoDB Atlas](https://www.mongodb.com/cloud/atlas).
-2. Pobierz swój adres Connection String, np.:
-   `mongodb+srv://admin:MojeBezpieczneHaslo123@cluster0.abcde.mongodb.net/`
-3. Wejdź do panelu hostingu Minecraft, przejdź do File Managera i wejdź w:
-   `/plugins/Skript/scripts/`
-4. Wgraj tam plik `BlockCode-Core.sk`.
-5. Dokonaj edycji pliku bezpośrednio w edytorze panelu hostingu:
-   ```yaml
-   options:
-       mongo-uri: mongodb+srv://admin:MojeBezpieczneHaslo123@cluster0.abcde.mongodb.net/
-       mongo-database: blockcode
-   ```
-6. Zapisz plik i przeładuj skrypt w konsoli hostingu:
-   ```text
-   sk reload BlockCode-Core
-   ```
+Pełna lista ustawień (teksty powitania, czasy, limity, RTP) jest w [CONFIG.md](CONFIG.md).
 
-## Krok 3: Weryfikacja działania
+Skrypt sam koduje w loginie i haśle znaki `@ : / ? # [ ]`, więc hasło z `@` nie rozwali adresu.
+**Jedyny wyjątek: znak `%` wpisz podwójnie (`%%`)** – pojedynczy `%` Skript traktuje jako początek
+wyrażenia i skrypt się nie wczyta. Pozostałe ustawienia (waluta, limity, czasy, RTP) są w sekcji
+`options:` na górze `BlockCode-Core.sk`.
 
-Wpisz w grze komendę:
-```text
+## 5. Uruchomienie
+
+```
+/sk reload BlockCode-Core
+/sk reload BlockCode-Database
 /bca status
 ```
-Powinieneś zobaczyć zielony komunikat o aktywnym połączeniu.
 
-Wykonaj serię testów:
-1. Ustaw spawn komendą `/setspawn`.
-2. Dodaj środki do konta komendą `/money give TwójNick 500`.
-3. Zrestartuj serwer.
-4. Po ponownym wejściu sprawdź stan konta (`/money`) oraz wpisz `/spawn`. Wszystkie dane zostaną bezbłędnie załadowane z MongoDB.
-```
+W konsoli powinien pojawić się komunikat o gotowości adaptera, a `/bca status` pokaże połączenie z bazą.
+Gracz dostaje powitanie zgodne z opcjami `welcome-*`, a dane wczytują się w tle. Jeśli baza jest chwilowo
+niedostępna, skrypt ponawia próbę co 30 sekund, a komenda wymagająca danych odpowie „dane się jeszcze wczytują”.
+
+## 6. Gdy coś nie wstaje
+
+ Objaw w konsoli | Przyczyna |
+
+ `can't understand this condition/effect` przy liniach `mongo ...` | zły adapter do wersji MongoSK 
+ błąd parsowania w linii z `%` | pojedynczy `%` w haśle – wpisz `%%` 
+ `function bcDb... does not exist` | brak pliku adaptera w `scripts/` 
+ brak połączenia w `/bca status` | zły host, hasło lub IP spoza listy w Atlasie 
