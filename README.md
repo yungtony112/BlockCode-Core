@@ -8,22 +8,22 @@
 ![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)
 
 Kompletny silnik serwerowy w Skript zintegrowany z bazą **MongoDB** przez plugin **MongoSK**.
-Wersja 2.2 działa na **Minecraft 1.21.4 i nowszym** oraz z **każdą wersją MongoSK od 2.0.0 w górę** (2.x i 3.x).
-Każdy element — teksty, kolory, czasy, limity, dane bazy — ustawiasz w sekcjach `options:`,
+Wersja 2.0-SNAPSHOT działa na **Minecraft 1.21.4 i nowszym** oraz z **każdą wersją MongoSK od 2.0.0 w górę** (2.x i 3.x).
+Każdy element - teksty, kolory, czasy, limity, dane bazy — ustawiasz w sekcjach `options:`,
 bez grzebania w kodzie: [docs/CONFIG.md](docs/CONFIG.md).
 
 ## Moduły
 
-- **Custom Economy** – portfel, przelewy (także dla graczy offline), top 10
-- **Multi-Homes** – domy zapisywane w MongoDB, limity wg rang
-- **Combat Log** – blokada komend i wylogowania w walce, pasek akcji, kara za combat-log
-- **Random Teleport (RTP)** – wyszukiwanie bezpiecznego lądu z cooldownem
-- **TPA Engine** – prośby o teleportację z czasem wygasania
-- **Chat Management** – rangi, formatowanie, anty-spam, pingowanie graczy
-- **Player Stats** – zabójstwa, śmierci, K/D, serie, czas gry, bloki
-- **Warps & Spawn** – punkty teleportacji zapisywane w bazie
-- **Welcome** – powitalny tytuł, komunikaty wejścia i wyjścia, TAB, ogłoszenie nowego gracza i teleport na spawn
-- **Admin Tools** – `/bca` z inspekcją stanu bazy
+- **Custom Economy** - portfel, przelewy (także dla graczy offline), top 10
+- **Multi-Homes** - domy zapisywane w MongoDB, limity wg rang
+- **Combat Log** - blokada komend i wylogowania w walce, pasek akcji, kara za combat-log
+- **Random Teleport (RTP)** - wyszukiwanie bezpiecznego lądu z cooldownem
+- **TPA Engine** - prośby o teleportację z czasem wygasania
+- **Chat Management** - rangi, formatowanie, anty-spam, pingowanie graczy
+- **Player Stats** - zabójstwa, śmierci, K/D, serie, czas gry, bloki
+- **Warps & Spawn** - punkty teleportacji zapisywane w bazie
+- **Welcome** - powitalny tytuł, komunikaty wejścia i wyjścia, TAB, ogłoszenie nowego gracza i teleport na spawn
+- **Admin Tools** - `/bca` z inspekcją stanu bazy
 
 ## Architektura
 
